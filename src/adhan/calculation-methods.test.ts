@@ -198,6 +198,63 @@ describe('calculatePrayerTimes', () => {
 
     expect(formated).toEqual(formated2);
   });
+
+  it('calculates for a location on the prime meridian (longitude 0)', () => {
+    const date = DateTime.fromObject({
+      day: 28,
+      month: 12,
+      year: 2026,
+    }).setZone('Europe/Paris');
+    const settings: CalculationSettings = {
+      location: { latitude: 45.01667, longitude: 0 },
+      timezone: 'Europe/Paris',
+      calculationMethod: 'MuslimWorldLeague',
+      asrCalculation: 'Standard',
+    };
+
+    const nudged = calculatePrayerTimes(date, {
+      ...settings,
+      location: { latitude: 45.01667, longitude: 1e-6 },
+    })?.format({ use24HourFormat: true, timezone: 'Europe/Paris' });
+
+    expect(
+      calculatePrayerTimes(date, settings)?.format({
+        use24HourFormat: true,
+        timezone: 'Europe/Paris',
+      })
+    ).toEqual(nudged);
+  });
+
+  it('calculates for a location on the equator (latitude 0)', () => {
+    const date = DateTime.fromObject({
+      day: 28,
+      month: 12,
+      year: 2026,
+    }).setZone('Africa/Libreville');
+    const result = calculatePrayerTimes(date, {
+      location: { latitude: 0, longitude: 9.45 },
+      timezone: 'Africa/Libreville',
+      calculationMethod: 'MuslimWorldLeague',
+      asrCalculation: 'Standard',
+    });
+
+    expect(result?.fajr.isValid).toBe(true);
+  });
+
+  it.each([
+    ['undefined', { latitude: undefined, longitude: 10 }],
+    ['null', { latitude: 10, longitude: null }],
+    ['NaN', { latitude: NaN, longitude: 10 }],
+  ])('rejects a %s coordinate', (_label, location) => {
+    const date = DateTime.fromObject({ day: 28, month: 12, year: 2026 });
+    expect(() =>
+      calculatePrayerTimes(date, {
+        location: location as unknown as CalculationSettings['location'],
+        calculationMethod: 'MuslimWorldLeague',
+        asrCalculation: 'Standard',
+      })
+    ).toThrow('Required properties are missing from the settings.');
+  });
 });
 
 describe('legacyToNewKeyMap', () => {
