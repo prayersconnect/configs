@@ -362,8 +362,9 @@ function getPrayerTimesOptionsFromSettings(
 
   if (
     !location ||
-    !location.latitude ||
-    !location.longitude ||
+    // 0 is a real coordinate (equator / prime meridian), so not `!latitude`.
+    !Number.isFinite(location.latitude) ||
+    !Number.isFinite(location.longitude) ||
     !calculationMethod
   ) {
     throw new Error('Required properties are missing from the settings.');
