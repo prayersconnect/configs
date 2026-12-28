@@ -231,20 +231,60 @@ describe('calculatePrayerTimes', () => {
       month: 12,
       year: 2026,
     }).setZone('Africa/Libreville');
-    const result = calculatePrayerTimes(date, {
+    const settings: CalculationSettings = {
       location: { latitude: 0, longitude: 9.45 },
       timezone: 'Africa/Libreville',
       calculationMethod: 'MuslimWorldLeague',
       asrCalculation: 'Standard',
-    });
+    };
+    const format = {
+      use24HourFormat: true,
+      timezone: 'Africa/Libreville',
+    } as const;
 
-    expect(result?.fajr.isValid).toBe(true);
+    const nudged = calculatePrayerTimes(date, {
+      ...settings,
+      location: { latitude: 1e-6, longitude: 9.45 },
+    })?.format(format);
+
+    expect(calculatePrayerTimes(date, settings)?.format(format)).toEqual(
+      nudged
+    );
+  });
+
+  it('accepts numeric-string coordinates, as it did before 0 was allowed', () => {
+    const date = DateTime.fromObject({
+      day: 28,
+      month: 12,
+      year: 2026,
+    }).setZone('Europe/Paris');
+    const settings: CalculationSettings = {
+      location: { latitude: 45.01667, longitude: 0.5 },
+      timezone: 'Europe/Paris',
+      calculationMethod: 'MuslimWorldLeague',
+      asrCalculation: 'Standard',
+    };
+    const format = { use24HourFormat: true, timezone: 'Europe/Paris' } as const;
+    const stringLocation = {
+      latitude: '45.01667',
+      longitude: '0.5',
+    } as unknown as CalculationSettings['location'];
+
+    expect(
+      calculatePrayerTimes(date, {
+        ...settings,
+        location: stringLocation,
+      })?.format(format)
+    ).toEqual(calculatePrayerTimes(date, settings)?.format(format));
   });
 
   it.each([
     ['undefined', { latitude: undefined, longitude: 10 }],
     ['null', { latitude: 10, longitude: null }],
     ['NaN', { latitude: NaN, longitude: 10 }],
+    ['empty-string', { latitude: '', longitude: 10 }],
+    ['non-numeric string', { latitude: 'abc', longitude: 10 }],
+    ['boolean', { latitude: true, longitude: 10 }],
   ])('rejects a %s coordinate', (_label, location) => {
     const date = DateTime.fromObject({ day: 28, month: 12, year: 2026 });
     expect(() =>

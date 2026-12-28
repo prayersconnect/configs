@@ -345,6 +345,17 @@ export function calculatePrayerTimes(
   return prayerTimes;
 }
 
+/**
+ * A number, or a numeric string (coordinates from JSON or a decimal column
+ * often arrive as strings). Anything else, including '' and null (which
+ * `Number()` would turn into 0), becomes NaN.
+ */
+function toCoordinate(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '') return Number(value);
+  return NaN;
+}
+
 function getPrayerTimesOptionsFromSettings(
   settings: CalculationSettings
 ): PrayerTimesOptions {
@@ -360,15 +371,18 @@ function getPrayerTimesOptionsFromSettings(
     roundingMethod,
   } = settings;
 
+  // 0 is a real coordinate (equator / prime meridian), so not `!latitude`.
+  const latitude = toCoordinate(location?.latitude);
+  const longitude = toCoordinate(location?.longitude);
+
   if (
-    !location ||
-    // 0 is a real coordinate (equator / prime meridian), so not `!latitude`.
-    !Number.isFinite(location.latitude) ||
-    !Number.isFinite(location.longitude) ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
     !calculationMethod
   ) {
     throw new Error('Required properties are missing from the settings.');
   }
+  const coordinates: ICoords = { latitude, longitude };
 
   const calculationMethodEntryKey =
     replaceLegacyCalculationMethodKey(calculationMethod);
@@ -382,13 +396,13 @@ function getPrayerTimesOptionsFromSettings(
 
   const prayerTimeOptions: PrayerTimesOptions = {
     calculationParameters: calculationMethodEntry.get(settings),
-    coordinates: new Coordinates(location.latitude, location.longitude),
+    coordinates: new Coordinates(latitude, longitude),
     calculationMethod: calculationMethodEntry,
     midnightMethod: midnightMethod,
     midnightAdjustment: midnightAdjustment ?? 0,
   };
 
-  setTimeZone(prayerTimeOptions, location);
+  setTimeZone(prayerTimeOptions, coordinates);
   setRounding(prayerTimeOptions, roundingMethod);
   setAdjustments(prayerTimeOptions, settings);
   setOverrides(prayerTimeOptions, settings);
